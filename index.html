@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Vencidos - Sistema de Gestión</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #0056b3;
+            --secondary-color: #28a745;
+            --dark-color: #333;
+            --light-color: #f8f9fa;
+            --border-color: #dee2e6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f7;
+            margin: 0;
+            padding: 0;
+            color: var(--dark-color);
+        }
+
+        /* Login Screen */
+        #login-container {
+            width: 100%;
+            max-width: 400px;
+            margin: 100px auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        /* Dashboard Layout */
+        #dashboard {
+            display: none;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1455px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 2.2fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 992px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--light-color);
+            padding-bottom: 10px;
+        }
+
+        /* Form & Inputs */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+        }
+
+        button:hover { opacity: 0.9; }
+        .btn-danger { background-color: #dc3545; }
+        .btn-secondary { background-color: #6c757d; width: auto; }
+        .btn-success { background-color: var(--secondary-color); }
+        .btn-excel { background-color: #107c41; color: white; margin-bottom: 15px; width: 100%; font-size: 1.05em; padding: 12px; }
+        .btn-backup { background-color: #7030a0; color: white; margin-bottom: 10px; }
+        .btn-sharepoint { background-color: #0078d4; color: white; display: inline-block; text-align: center; text-decoration: none; padding: 10px 15px; border-radius: 4px; font-weight: bold; width: 100%; box-sizing: border-box; margin-top: 5px;}
+        
+        /* Pequeños botones de acción */
+        .btn-action { padding: 4px 8px; font-size: 0.85em; width: auto; font-weight: normal; margin-right: 4px; margin-bottom: 2px; }
+        .btn-promote { background-color: #0056b3; }
+        .btn-demote { background-color: #6c757d; }
+        .btn-password { background-color: #ffc107; color: #212529; }
+        .btn-password:hover { background-color: #e0a800; }
+        .btn-delete-item { background-color: #dc3545; color: white; padding: 4px 8px; font-size: 0.85em; width: auto; font-weight: bold; border-radius: 4px; }
+        .btn-delete-item:hover { background-color: #c82333; }
+
+        /* Filtros del Admin */
+        .filter-box {
+            background-color: #f8f9fa;
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        @media (max-width: 576px) {
+            .filter-box { grid-template-columns: 1fr; }
+        }
+
+        /* Status de Sincronización */
+        .sync-status {
+            text-align: center;
+            padding: 5px;
+            font-size: 0.85em;
+            font-weight: bold;
+            background-color: #ffeeba;
+            color: #856404;
+            border-bottom: 1px solid #ffeeba;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: var(--light-color);
+            color: var(--dark-color);
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: bold;
+            display: inline-block;
+        }
+        .badge-admin { background-color: #e3f2fd; color: #0d47a1; }
+        .badge-user { background-color: #e8f5e9; color: #1b5e20; }
+        .badge-date { background-color: #fff3cd; color: #856404; font-size: 1em; padding: 8px 12px; border: 1px solid #ffeeba; }
+        .badge-autor { background-color: #e2e3e5; color: #383d41; font-size: 0.9em; padding: 6px 10px; }
+        .badge-sucursal { background-color: #e2f0d9; color: #385723; }
+        
+        #admin-panel {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sync-bar" class="sync-status">🔄 Conectando con la base de datos central de GitHub...</div>
+
+    <div id="login-container">
+        <h2 style="text-align: center;">Control de Vencidos</h2>
+        <div class="form-group">
+            <label for="login-user">Usuario:</label>
+            <input type="text" id="login-user" placeholder="Ingrese usuario">
+        </div>
+        <div class="form-group">
+            <label for="login-pass">Contraseña:</label>
+            <input type="password" id="login-pass" placeholder="Ingrese contraseña">
+        </div>
+        <button id="btn-login-submit" onclick="login()" disabled style="background-color: #6c757d;">Cargando Base de Datos...</button>
+        <p id="login-error" style="color: red; text-align: center; margin-top: 10px; font-size: 0.9em;"></p>
+    </div>
+
+    <div id="dashboard">
+        <header>
+            <div>
+                <h1 style="margin: 0; font-size: 24px;">Sistema de Control de Vencidos</h1>
+                <small>Usuario actual: <span id="current-user-display" style="font-weight: bold;"></span> (<span id="current-role-display"></span>)</small>
+            </div>
+            <button class="btn-secondary" onclick="logout()">Cerrar Sesión</button>
+        </header>
+
+        <div class="container">
+            <div class="grid">
+                
+                <div>
+                    <div class="card">
+                        <h2>Registrar Producto</h2>
+                        <form id="vencidos-form" onsubmit="guardarProducto(event)">
+                            <div class="form-group">
+                                <label for="prod-sucursal">Sucursal:</label>
+                                <input type="text" id="prod-sucursal" list="sucursales-list" required placeholder="Escriba para buscar sucursal (FA01 - FA118)...">
+                                <datalist id="sucursales-list">
+                                </datalist>
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-name">Producto:</label>
+                                <input type="text" id="prod-name" list="productos-list" required placeholder="Escriba para buscar o elija de la lista...">
+                                <datalist id="productos-list">
+                                </datalist>
+                                <small id="total-products-msg" style="color: #666; font-style: italic; display:block; margin-top: 3px;"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-lab">Proveedor / Viñeta:</label>
+                                <select id="prod-lab" required>
+                                    <option value="">-- Seleccione Proveedor / Viñeta --</option>
+                                    <option value="Leterago">Leterago</option>
+                                    <option value="Inpomo">Inpomo</option>
+                                    <option value="Proconsumo">Proconsumo</option>
+                                    <option value="Dromeinter">Dromeinter</option>
+                                    <option value="Andifar">Andifar</option>
+                                    <option value="Siman">Siman</option>
+                                    <option value="Higeafarma">Higeafarma</option>
+                                    <option value="Medilab">Medilab</option>
+                                    <option value="ECSA">ECSA</option>
+                                    <option value="Unipharm">Unipharm</option>
+                                    <option value="DINSULA">DINSULA</option>
+                                    <option value="Pharmaetica">Pharmaetica</option>
+                                    <option value="AldoUnion">AldoUnion</option>
+                                    <option value="DrogUniversal">DrogUniversal</option>
+                                    <option value="DrogHasther">DrogHasther</option>
+                                    <option value="Drorisa">Drorisa</option>
+                                    <option value="Calox">Calox</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-qty">Cantidad:</label>
+                                <input type="number" id="prod-qty" min="1" required placeholder="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-date">Fecha de Vencimiento:</label>
+                                <input type="date" id="prod-date" required>
+                            </div>
+                            <button type="submit" class="btn-success">Agregar al Reporte</button>
+                        </form>
+                    </div>
+
+                    <div id="admin-panel" class="card">
+                        <h2>Enlaces en Línea (SharePoint)</h2>
+                        <div style="margin-bottom: 20px;">
+                            <a href="https://farmavalue-my.sharepoint.com/personal/eduard_hernandez_farmavalue_com/Documents/HTML/" target="_blank" class="btn-sharepoint">📁 Abrir Carpeta en SharePoint</a>
+                        </div>
+
+                        <h2>Copia de Seguridad (Backup)</h2>
+                        <div style="background-color: #f8f0fc; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px dashed #b8860b;">
+                            <button onclick="generarBackupSistema()" class="btn-backup">🔒 Generar Backup del Sistema (.json)</button>
+                            <small style="display: block; margin-top: 5px; margin-bottom: 8px; color: #555;">
+                                Descarga una copia local de seguridad en formato JSON.
+                            </small>
+                        </div>
+
+                        <h2>Cargar Catálogo Oficial (.xlsx)</h2>
+                        <div style="background-color: #f1f3f5; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px dashed #ced4da;">
+                            <small style="display: block; margin-bottom: 8px; color: #495057;">
+                                Sube un archivo <strong>PRODUCTOS.xlsx</strong> para actualizar la lista global de autocompletado en la nube.
+                            </small>
+                            <input type="file" id="excel-file-input" accept=".xlsx, .xls" style="padding:5px; font-size:0.9em;">
+                        </div>
+
+                        <h2>Gestión de Usuarios</h2>
+                        <form id="user-form" onsubmit="crearUsuario(event)">
+                            <div class="form-group">
+                                <label for="new-username">Nuevo Usuario:</label>
+                                <input type="text" id="new-username" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="new-password">Contraseña:</label>
+                                <input type="password" id="new-password" required placeholder="Asigne una contraseña">
+                            </div>
+                            <div class="form-group">
+                                <label for="new-role">Rol Inicial:</label>
+                                <select id="new-role" required>
+                                    <option value="User">Usuario Normal</option>
+                                    <option value="Admin">Administrador</option>
+                                </select>
+                            </div>
+                            <button type="submit">Crear Usuario</button>
+                        </form>
+
+                        <h3 style="margin-top: 25px; font-size: 1.1em;">Usuarios Registrados y Permisos</h3>
+                        <table id="users-table">
+                            <thead>
+                                <tr>
+                                    <th>Usuario</th>
+                                    <th>Rol</th>
+                                    <th>Acciones de Cuenta</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <div id="admin-export-section" style="display: none;">
+                        <button onclick="exportarAReporteExcel()" class="btn-excel">📊 Exportar Reporte Completo a Excel (.xlsx)</button>
+                    </div>
+
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--light-color); padding-bottom: 10px; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                            <div>
+                                <h2 id="reporte-titulo" style="margin: 0; border: none; padding: 0;">Reporte de Próximos Vencidos</h2>
+                                <span class="badge badge-autor" style="margin-top: 5px;">✍️ Autor: <strong>Eduard Hernandez GA</strong></span>
+                            </div>
+                            <div>
+                                <span class="badge badge-date">📅 Fecha de Hoy: <strong id="fecha-actual-header"></strong></span>
+                            </div>
+                        </div>
+
+                        <div id="admin-filters-container" style="display: none;">
+                            <div class="filter-box">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label for="filter-sucursal" style="font-size: 0.9em;">Filtrar por Sucursal:</label>
+                                    <input type="text" id="filter-sucursal" list="sucursales-list" placeholder="Todas las sucursales..." oninput="actualizarTablaReporte()">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label for="filter-mes" style="font-size: 0.9em;">Filtrar por Mes Venc.:</label>
+                                    <select id="filter-mes" onchange="actualizarTablaReporte()">
+                                        <option value="">-- Todos los Meses --</option>
+                                        <option value="Enero">Enero</option>
+                                        <option value="Febrero">Febrero</option>
+                                        <option value="Marzo">Marzo</option>
+                                        <option value="Abril">Abril</option>
+                                        <option value="Mayo">Mayo</option>
+                                        <option value="Junio">Junio</option>
+                                        <option value="Julio">Julio</option>
+                                        <option value="Agosto">Agosto</option>
+                                        <option value="Septiembre">Septiembre</option>
+                                        <option value="Octubre">Octubre</option>
+                                        <option value="Noviembre">Noviembre</option>
+                                        <option value="Diciembre">Diciembre</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label for="filter-anio" style="font-size: 0.9em;">Filtrar por Año Venc.:</label>
+                                    <select id="filter-anio" onchange="actualizarTablaReporte()">
+                                        <option value="">-- Todos los Años --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table id="reporte-table">
+                                <thead>
+                                    <tr>
+                                        <th>Sucursal</th>
+                                        <th>Producto</th>
+                                        <th>Proveedor / Viñeta</th>
+                                        <th>Cantidad</th>
+                                        <th>Mes Venc.</th>
+                                        <th>Año Venc.</th>
+                                        <th>Fecha Venc.</th>
+                                        <th>Registrado Por</th>
+                                        <th>Registrado El</th>
+                                        <th id="th-acciones-reporte" style="display: none;">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN CENTRAL DE GITHUB (LLENA AQUÍ)
+        // ==========================================
+        const GITHUB_USER = "TU_USUARIO_DE_GITHUB";       // Tu nombre de usuario en GitHub
+        const GITHUB_REPO = "NOMBRE_DE_TU_REPOSITORIO"; // Nombre exacto del repositorio
+        const GITHUB_TOKEN = "TU_TOKEN_PAT_AQUI";       // El token largo generado en el Paso 1
+        // ==========================================
+
+        const API_URL = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/datos.json`;
+        
+        // Memoria volátil de ejecución (se sincroniza con GitHub de manera centralizada)
+        let dbGlobal = { vencidos: [], usuarios: [], catalogo: [] };
+        let fileSha = ""; // Requerido por GitHub para editar archivos
+        let usuarioActual = null;
+        let listadoProductos = [];
+
+        function setSyncStatus(text, color = "#856404", bg = "#ffeeba") {
+            const bar = document.getElementById('sync-bar');
+            bar.innerText = text;
+            bar.style.color = color;
+            bar.style.backgroundColor = bg;
+        }
+
+        // DESCARGAR BASE DE DATOS DE GITHUB EN TIEMPO REAL
+        async function descargarDatosDeGitHub() {
+            try {
+                const response = await fetch(API_URL, {
+                    headers: { "Authorization": `token ${GITHUB_TOKEN}`, "Cache-Control": "no-cache" }
+                });
+                
+                if (!response.ok) {
+                    throw new Error("No se pudo obtener el archivo datos.json de GitHub. Revisa tus variables de configuración.");
+                }
+
+                const json = await response.json();
+                fileSha = json.sha; // Guardamos el validador de cambios de GitHub
+                
+                // Decodificar Base64 de GitHub a texto latino UTF-8 correctamente
+                const decodeUtf8 = (str) => decodeURIComponent(atob(str).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+                dbGlobal = JSON.parse(decodeUtf8(json.content));
+                
+                listadoProductos = dbGlobal.catalogo || [];
+                
+                // Habilitar sistema tras cargar datos de la nube
+                document.getElementById('btn-login-submit').removeAttribute('disabled');
+                document.getElementById('btn-login-submit').style.backgroundColor = "var(--primary-color)";
+                document.getElementById('btn-login-submit').innerText = "Iniciar Sesión";
+                setSyncStatus("✅ Base de datos sincronizada con la nube de GitHub", "#1b5e20", "#e8f5e9");
+                
+                actualizarDatalistEnPantalla();
+            } catch (error) {
+                setSyncStatus("❌ Error de Conexión: " + error.message, "#721c24", "#f8d7da");
+                console.error(error);
+            }
+        }
+
+        // SUBIR / GUARDAR CAMBIOS EN GITHUB AUTOMÁTICAMENTE
+        async function subirDatosAGitHub(mensajeCommit) {
+            setSyncStatus("⏳ Guardando cambios en la nube de GitHub...", "#0c5460", "#d1ecf1");
+            
+            // Codificar texto plano UTF-8 a Base64 de forma segura
+            const encodeUtf8 = (str) => btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (match, p1) => String.fromCharCode('0x' + p1)));
+            const contenidoBase64 = encodeUtf8(JSON.stringify(dbGlobal, null, 2));
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "PUT",
+                    headers: {
+                        "Authorization": `token ${GITHUB_TOKEN}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        message: mensajeCommit,
+                        content: contenidoBase64,
+                        sha: fileSha // Enviar el SHA previo asegura que no sobreescribamos cambios de otros sin querer
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Conflicto de sincronización. Otro usuario modificó los datos al mismo tiempo.");
+                }
+
+                const resJson = await response.json();
+                fileSha = resJson.content.sha; // Actualizar con el nuevo identificador único de cambio
+                setSyncStatus("✅ Guardado en GitHub exitosamente", "#1b5e20", "#e8f5e9");
+            } catch (error) {
+                alert("Error al subir cambios a la nube: " + error.message + "\n\nEl sistema se recargará para jalar los datos del otro colaborador.");
+                window.location.reload();
+            }
+        }
+
+        function desplegarFechaActual() {
+            const hoy = new Date();
+            document.getElementById('fecha-actual-header').innerText = hoy.toLocaleDateString('es-HN', {
+                year: 'numeric', month: '2-digit', day: '2-digit'
+            });
+        }
+        desplegarFechaActual();
+
+        function generarListadoSucursales() {
+            const datalistSuc = document.getElementById('sucursales-list');
+            datalistSuc.innerHTML = '';
+            for (let i = 1; i <= 118; i++) {
+                let codigo = "FA" + i.toString().padStart(2, '0');
+                const option = document.createElement('option');
+                option.value = codigo;
+                datalistSuc.appendChild(option);
+            }
+        }
+        generarListadoSucursales();
+
+        function actualizarDatalistEnPantalla() {
+            const datalist = document.getElementById('productos-list');
+            datalist.innerHTML = '';
+            listadoProductos.forEach(producto => {
+                const option = document.createElement('option');
+                option.value = producto;
+                datalist.appendChild(option);
+            });
+            document.getElementById('total-products-msg').innerText = `Catálogo actual: ${listadoProductos.length} productos listos.`;
+        }
+
+        document.getElementById('excel-file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    let productosExtraidos = [];
+                    rows.forEach(row => {
+                        if (row && row[0]) { 
+                            let nombreProd = row[0].toString().trim();
+                            if (nombreProd.toLowerCase() !== 'producto' && nombreProd.toLowerCase() !== 'nombre' && nombreProd !== "") {
+                                productosExtraidos.push(nombreProd);
+                            }
+                        }
+                    });
+
+                    if(productosExtraidos.length > 0) {
+                        listadoProductos = productosExtraidos;
+                        dbGlobal.catalogo = productosExtraidos;
+                        
+                        actualizarDatalistEnPantalla();
+                        await subirDatosAGitHub("Actualización de Catálogo Maestro por Excel");
+                        alert(`¡Éxito! Se cargaron y guardaron en la nube ${productosExtraidos.length} productos.`);
+                    } else {
+                        alert("No se encontraron datos en la primera columna.");
+                    }
+                } catch (error) {
+                    alert("Error al leer el archivo Excel.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // Iniciar descarga en la nube en cuanto se abra la página
+        descargarDatosDeGitHub();
+
+        function login() {
+            const userIn = document.getElementById('login-user').value.trim();
+            const passIn = document.getElementById('login-pass').value;
+            const errorDiv = document.getElementById('login-error');
+
+            const usuarios = dbGlobal.usuarios || [];
+            const cuenta = usuarios.find(u => u.usuario.toLowerCase() === userIn.toLowerCase() && u.contrasena === passIn);
+
+            if (cuenta) {
+                usuarioActual = cuenta;
+                errorDiv.innerText = '';
+                document.getElementById('login-container').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                
+                document.getElementById('current-user-display').innerText = cuenta.usuario;
+                document.getElementById('current-role-display').innerText = cuenta.rol;
+
+                const tituloReporte = document.getElementById('reporte-titulo');
+
+                if (cuenta.rol === 'Admin') {
+                    document.getElementById('admin-panel').style.display = 'block';
+                    document.getElementById('admin-export-section').style.display = 'block';
+                    document.getElementById('admin-filters-container').style.display = 'block';
+                    document.getElementById('th-acciones-reporte').style.display = 'table-cell';
+                    tituloReporte.innerText = "Reporte de Próximos Vencidos (Global)";
+                    actualizarTablaUsuarios();
+                } else {
+                    document.getElementById('admin-panel').style.display = 'none';
+                    document.getElementById('admin-export-section').style.display = 'none';
+                    document.getElementById('admin-filters-container').style.display = 'none';
+                    document.getElementById('th-acciones-reporte').style.display = 'none';
+                    tituloReporte.innerText = "Mis Productos Registrados";
+                }
+
+                llenarSelectorAnios();
+                actualizarTablaReporte();
+            } else {
+                errorDiv.innerText = 'Usuario o contraseña incorrectos.';
+            }
+        }
+
+        function logout() {
+            usuarioActual = null;
+            document.getElementById('login-user').value = '';
+            document.getElementById('login-pass').value = '';
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('login-container').style.display = 'block';
+            
+            document.getElementById('filter-sucursal').value = '';
+            document.getElementById('filter-mes').value = '';
+            document.getElementById('filter-anio').value = '';
+            
+            // Volver a jalar datos frescos al cerrar sesión
+            descargarDatosDeGitHub();
+        }
+
+        function llenarSelectorAnios() {
+            const listaVencidos = dbGlobal.vencidos || [];
+            const selectAnio = document.getElementById('filter-anio');
+            const seleccionado = selectAnio.value;
+            
+            let anios = [];
+            listaVencidos.forEach(item => {
+                if (item.anio && !anios.includes(item.anio.toString())) {
+                    anios.push(item.anio.toString());
+                }
+            });
+            
+            anios.sort((a, b) => a - b);
+            
+            selectAnio.innerHTML = '<option value="">-- Todos los Años --</option>';
+            anios.forEach(anio => {
+                const opt = document.createElement('option');
+                opt.value = anio;
+                opt.innerText = r = anio;
+                selectAnio.appendChild(opt);
+            });
+            
+            if (anios.includes(seleccionado)) {
+                selectAnio.value = seleccionado;
+            }
+        }
+
+        async function guardarProducto(e) {
+            e.preventDefault();
+            const sucursal = document.getElementById('prod-sucursal').value.trim().toUpperCase();
+            const producto = document.getElementById('prod-name').value;
+            const laboratorio = document.getElementById('prod-lab').value;
+            const cantidad = document.getElementById('prod-qty').value;
+            const fecha = document.getElementById('prod-date').value;
+
+            const fechaObj = new Date(fecha + 'T00:00:00');
+            const nombreMes = fechaObj.toLocaleString('es-HN', { month: 'long' });
+            const mesFormateado = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
+            const anioFormateado = fechaObj.getFullYear();
+
+            const hoy = new Date();
+            const fechaRegistroTexto = hoy.toLocaleDateString('es-HN', {
+                year: 'numeric', month: '2-digit', day: '2-digit'
+            });
+
+            const idRegistro = Date.now();
+
+            dbGlobal.vencidos.push({
+                id: idRegistro,
+                sucursal,
+                producto,
+                laboratorio,
+                cantidad,
+                fecha,
+                mes: mesFormateado,
+                anio: anioFormateado,
+                fechaRegistro: fechaRegistroTexto,
+                usuario: usuarioActual.usuario
+            });
+
+            // Forzar guardado en la nube
+            await subirDatosAGitHub(`Producto agregado por ${usuarioActual.usuario}: ${producto}`);
+            
+            document.getElementById('vencidos-form').reset();
+            generarListadoSucursales();
+            llenarSelectorAnios();
+            actualizarTablaReporte();
+        }
+
+        function actualizarTablaReporte() {
+            let listaVencidos = [...dbGlobal.vencidos] || [];
+            const tbody = document.querySelector('#reporte-table tbody');
+            tbody.innerHTML = '';
+
+            if (usuarioActual && usuarioActual.rol !== 'Admin') {
+                listaVencidos = listaVencidos.filter(item => item.usuario.toLowerCase() === usuarioActual.usuario.toLowerCase());
+            } else if (usuarioActual && usuarioActual.rol === 'Admin') {
+                const filtroSucursal = document.getElementById('filter-sucursal').value.trim().toUpperCase();
+                const filtroMes = document.getElementById('filter-mes').value;
+                const filtroAnio = document.getElementById('filter-anio').value;
+
+                if (filtroSucursal !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.sucursal && item.sucursal.toUpperCase().includes(filtroSucursal));
+                }
+                if (filtroMes !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.mes === filtroMes);
+                }
+                if (filtroAnio !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.anio && item.anio.toString() === filtroAnio);
+                }
+            }
+
+            listaVencidos.sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+
+            listaVencidos.forEach(item => {
+                const tr = document.createElement('tr');
+                
+                let sucCelda = item.sucursal || "N/A";
+                let mesCelda = item.mes || "N/A";
+                let anioCelda = item.anio || "N/A";
+                let regCelda = item.fechaRegistro || `<span style="color:#999; font-style:italic;">Previo</span>`;
+
+                let celdaAcciones = '';
+                if (usuarioActual && usuarioActual.rol === 'Admin') {
+                    const paramBorrado = item.id ? item.id : `"${item.producto}_${item.fecha}"`;
+                    celdaAcciones = `<td><button class="btn-delete-item" onclick='eliminarRegistroVencido(${paramBorrado})'>Eliminar</button></td>`;
+                }
+
+                tr.innerHTML = `
+                    <td><span class="badge badge-sucursal">${sucCelda}</span></td>
+                    <td><strong>${item.producto}</strong></td>
+                    <td>${item.laboratorio}</td>
+                    <td>${item.cantidad}</td>
+                    <td><span class="badge" style="background-color: #f1f3f5; color: #495057;">${mesCelda}</span></td>
+                    <td><span class="badge" style="background-color: #eef2f7; color: #0056b3;">${anioCelda}</span></td>
+                    <td><span style="color: #dc3545; font-weight: bold;">${item.fecha}</span></td>
+                    <td><small>${item.usuario}</small></td>
+                    <td><small style="color: #666; font-weight: 500;">${regCelda}</small></td>
+                    ${celdaAcciones}
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function eliminarRegistroVencido(identificador) {
+            if (confirm("¿Estás seguro de que deseas eliminar permanentemente este producto del reporte global?")) {
+                if (typeof identificador === 'number') {
+                    dbGlobal.vencidos = dbGlobal.vencidos.filter(item => item.id !== identificador);
+                } else {
+                    const datos = identificador.split('_');
+                    dbGlobal.vencidos = dbGlobal.vencidos.filter(item => !(item.producto === datos[0] && item.fecha === datos[1]));
+                }
+                
+                await subirDatosAGitHub(`Eliminación de producto realizada por administrador`);
+                llenarSelectorAnios();
+                actualizarTablaReporte();
+            }
+        }
+
+        function exportarAReporteExcel() {
+            let listaVencidos = [...dbGlobal.vencidos] || [];
+            
+            if (usuarioActual && usuarioActual.rol !== 'Admin') {
+                listaVencidos = listaVencidos.filter(item => item.usuario.toLowerCase() === usuarioActual.usuario.toLowerCase());
+            } else if (usuarioActual && usuarioActual.rol === 'Admin') {
+                const filtroSucursal = document.getElementById('filter-sucursal').value.trim().toUpperCase();
+                const filtroMes = document.getElementById('filter-mes').value;
+                const filtroAnio = document.getElementById('filter-anio').value;
+
+                if (filtroSucursal !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.sucursal && item.sucursal.toUpperCase().includes(filtroSucursal));
+                }
+                if (filtroMes !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.mes === filtroMes);
+                }
+                if (filtroAnio !== "") {
+                    listaVencidos = listaVencidos.filter(item => item.anio && item.anio.toString() === filtroAnio);
+                }
+            }
+            
+            if (listaVencidos.length === 0) {
+                alert("No hay registros filtrados en la tabla para exportar actualmente.");
+                return;
+            }
+
+            const datosFormateados = listaVencidos.map(item => ({
+                "Sucursal": item.sucursal || "N/A",
+                "Producto / Medicamento": item.producto,
+                "Proveedor / Viñeta": item.laboratorio, 
+                "Cantidad": parseInt(item.cantidad),
+                "Mes Vencimiento": item.mes || "N/A",
+                "Año Vencimiento": item.anio || "N/A",
+                "Fecha de Vencimiento": item.fecha,
+                "Registrado Por": item.usuario,
+                "Fecha de Registro": item.fechaRegistro || "N/A"
+            }));
+
+            const hoja = XLSX.utils.json_to_sheet(datosFormateados);
+            const libro = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(libro, hoja, "Vencidos Filtrados");
+            XLSX.writeFile(libro, `Reporte_Vencidos_Eduard Hernandez GA.xlsx`);
+        }
+
+        async function crearUsuario(e) {
+            e.preventDefault();
+            const nuevoUser = document.getElementById('new-username').value.trim();
+            const nuevaPass = document.getElementById('new-password').value;
+            const nuevoRol = document.getElementById('new-role').value;
+
+            if (dbGlobal.usuarios.some(u => u.usuario.toLowerCase() === nuevoUser.toLowerCase())) {
+                alert('El usuario ya existe.');
+                return;
+            }
+
+            dbGlobal.usuarios.push({ usuario: nuevoUser, contrasena: nuevaPass, rol: nuevoRol });
+            
+            await subirDatosAGitHub(`Usuario creado: ${nuevoUser}`);
+            document.getElementById('user-form').reset();
+            actualizarTablaUsuarios();
+            alert(`Usuario "${nuevoUser}" creado exitosamente en la nube.`);
+        }
+
+        function actualizarTablaUsuarios() {
+            const usuarios = dbGlobal.usuarios || [];
+            const tbody = document.querySelector('#users-table tbody');
+            tbody.innerHTML = '';
+
+            usuarios.forEach((u, index) => {
+                const tr = document.createElement('tr');
+                const badgeClass = u.rol === 'Admin' ? 'badge-admin' : 'badge-user';
+                
+                let botonesAccion = '';
+                botonesAccion += `<button class="btn-action btn-password" onclick="cambiarClaveUsuario(${index})">Clave</button>`;
+
+                if (u.usuario.toLowerCase() === 'admin') {
+                    botonesAccion += `<span style="color: #999; font-size: 0.85em; font-style: italic; margin-left: 5px;">Raíz</span>`;
+                } else if (u.rol === 'Admin') {
+                    botonesAccion += `<button class="btn-action btn-demote" onclick="toggleAdminRole(${index})">Quitar Admin</button>`;
+                } else {
+                    botonesAccion += `<button class="btn-action btn-promote" onclick="toggleAdminRole(${index})">Hacer Admin</button>`;
+                }
+
+                tr.innerHTML = `
+                    <td>${u.usuario}</td>
+                    <td><span class="badge ${badgeClass}">${u.rol}</span></td>
+                    <td>${botonesAccion}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function cambiarClaveUsuario(index) {
+            const usuarioSeleccionado = dbGlobal.usuarios[index];
+            const nuevaContrasena = prompt(`Ingrese la nueva contraseña para el usuario "${usuarioSeleccionado.usuario}":`);
+            
+            if (nuevaContrasena === null) return; 
+            if (nuevaContrasena.trim() === "") {
+                alert("La contraseña no puede estar vacía.");
+                return;
+            }
+
+            dbGlobal.usuarios[index].contrasena = nuevaContrasena.trim();
+            
+            await subirDatosAGitHub(`Clave de usuario modificada para: ${usuarioSeleccionado.usuario}`);
+            
+            if (usuarioActual && usuarioActual.usuario.toLowerCase() === usuarioSeleccionado.usuario.toLowerCase()) {
+                usuarioActual.contrasena = nuevaContrasena.trim();
+            }
+
+            alert(`Contraseña de "${usuarioSeleccionado.usuario}" actualizada correctamente.`);
+            actualizarTablaUsuarios();
+        }
+
+        async function toggleAdminRole(index) {
+            if (dbGlobal.usuarios[index].rol === 'Admin') {
+                dbGlobal.usuarios[index].rol = 'User';
+                alert(`Se removieron los permisos de administrador para "${dbGlobal.usuarios[index].usuario}".`);
+            } else {
+                dbGlobal.usuarios[index].rol = 'Admin';
+                alert(`¡"${dbGlobal.usuarios[index].usuario}" ha sido promovido a Administrador con éxito!`);
+            }
+
+            await subirDatosAGitHub(`Rol cambiado para usuario: ${dbGlobal.usuarios[index].usuario}`);
+            actualizarTablaUsuarios();
+            actualizarTablaReporte();
+        }
+
+        function generarBackupSistema() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dbGlobal, null, 2));
+            const downloadAnchor = document.createElement('a');
+            const hoy = new Date();
+            const fechaStr = hoy.getFullYear() + "_" + String(hoy.getMonth() + 1).padStart(2, '0') + "_" + String(hoy.getDate()).padStart(2, '0');
+            
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `Backup_Vencidos_${fechaStr}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+    </script>
+</body>
+</html>
